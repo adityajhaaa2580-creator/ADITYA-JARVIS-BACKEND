@@ -20,13 +20,15 @@ app.post("/ask", async (req, res) => {
     }
 
     if (!apiKey) {
+      console.error("GEMINI_API_KEY is missing");
+
       return res.status(500).json({
         reply: "Gemini API Key सेट नहीं है।"
       });
     }
 
     const response = await fetch(
-      "https://generativelanguage.googleapis.com/v1/interactions",
+      "https://generativelanguage.googleapis.com/v1beta/interactions",
       {
         method: "POST",
         headers: {
@@ -44,7 +46,12 @@ app.post("/ask", async (req, res) => {
     const data = await response.json();
 
     if (!response.ok) {
-      console.error("Gemini error:", data);
+      console.error(
+        "Gemini API Error:",
+        response.status,
+        JSON.stringify(data)
+      );
+
       return res.status(502).json({
         reply: "AI से जवाब नहीं मिल पाया। थोड़ी देर बाद कोशिश करें।"
       });
@@ -55,15 +62,25 @@ app.post("/ask", async (req, res) => {
       .flatMap(step => step.content || [])
       .filter(item => item.type === "text")
       .map(item => item.text)
-      .join("\n");
+      .join("\n")
+      .trim();
 
-    res.json({
-      reply: reply || "मुझे जवाब नहीं मिला।"
-    });
+    if (!reply) {
+      console.error("Empty Gemini response:", JSON.stringify(data));
+
+      return res.status(502).json({
+        reply: "मुझे अभी जवाब नहीं मिला। दोबारा पूछिए।"
+      });
+    }
+
+    console.log("JARVIS AI Reply:", reply);
+
+    return res.json({ reply });
 
   } catch (error) {
-    console.error(error);
-    res.status(500).json({
+    console.error("JARVIS Backend Error:", error);
+
+    return res.status(500).json({
       reply: "JARVIS सर्वर में समस्या हुई।"
     });
   }
